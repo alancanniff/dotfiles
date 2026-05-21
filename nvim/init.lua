@@ -334,518 +334,264 @@ vim.api.nvim_create_autocmd("TermEnter", {
 
 -- Package {{{
 
-local lazypath = vim.fn.stdpath("data") .. "/lazy/lazy.nvim"
-if not vim.loop.fs_stat(lazypath) then
-	local lazyrepo = "https://github.com/folke/lazy.nvim.git"
-	vim.fn.system({ "git", "clone", "--filter=blob:none", "--branch=stable", lazyrepo, lazypath })
-end ---@diagnostic disable-next-line: undefined-field
-vim.opt.rtp:prepend(lazypath)
+-- vim.pack.add() takes a LIST of specs. Strings must be full URLs.
+-- Using a helper to avoid repeating https://github.com/ everywhere.
+local gh = function(x) return 'https://github.com/' .. x end
 
-require("lazy").setup({
-	{
-		"alancanniff/twotone",
-		-- Make sure to load this before all the other start plugins.
-		priority = 1000,
-		dependencies = {
-			"rktjmp/lush.nvim",
-		},
-		init = function()
-			vim.cmd.colorscheme("twotone")
-		end,
-	},
-
-	"fidian/hexmode",
-
-	{ -- Fuzzy Finder (files, lsp, etc)
-		"nvim-telescope/telescope.nvim",
-		dependencies = {
-			"nvim-lua/plenary.nvim",
-			{
-				"nvim-telescope/telescope-fzf-native.nvim",
-				build = "make",
-				cond = function()
-					return vim.fn.executable("make") == 1
-				end,
-			},
-			{ "nvim-telescope/telescope-ui-select.nvim" },
-			{ "nvim-treesitter/nvim-treesitter" },
-		},
-	},
-
-	{
-		-- `lazydev` configures Lua LSP for your Neovim config, runtime and plugins
-		-- used for completion, annotations and signatures of Neovim apis
-		"folke/lazydev.nvim",
-		ft = "lua",
-		opts = {
-			library = {
-				-- Load luvit types when the `vim.uv` word is found
-				{ path = "${3rd}/luv/library", words = { "vim%.uv" } },
-			},
-		},
-	},
-	{ -- LSP Configuration & Plugins
-		"neovim/nvim-lspconfig",
-		dependencies = {
-			-- Automatically install LSPs and related tools to stdpath for Neovim
-			{ "williamboman/mason.nvim", config = true }, -- NOTE: Must be loaded before dependants
-			"williamboman/mason-lspconfig.nvim",
-			"WhoIsSethDaniel/mason-tool-installer.nvim",
-			"nvim-telescope/telescope.nvim",
-		},
-		config = function()
-			local capabilities = vim.lsp.protocol.make_client_capabilities()
-			-- capabilities = vim.tbl_deep_extend(
-			-- 	"force",
-			-- 	capabilities,
-			-- 	require("cmp_nvim_lsp").default_capabilities()
-			-- )
-
-			-- require("lspconfig.configs").ghdl_ls = {
-			-- 	default_config = {
-			-- 		cmd = { "ghdl-ls", "--log-file", vim.fn.stdpath("cache") .. "/ghdl-ls.log" },
-			-- 		filetypes = { "vhdl", "vhd" },
-			-- 		root_dir = require("lspconfig.util").root_pattern("hdl-prj.json"),
-			-- 	},
-			-- }
-			-- Enable the following language servers
-			--  Feel free to add/remove any LSPs that you want here. They will automatically be installed.
-			--
-			--  Add any additional override configuration in the following tables. Available keys are:
-			--  - cmd (table): Override the default command used to start the server
-			--  - filetypes (table): Override the default list of associated filetypes for the server
-			--  - capabilities (table): Override fields in capabilities. Can be used to disable certain LSP features.
-			--  - settings (table): Override the default settings passed when initializing the server.
-			--        For example, to see the options for `lua_ls`, you could go to: https://luals.github.io/wiki/settings/
-			local servers = {
-				-- pyright = {},
-				-- rust_hdl = {},
-				-- lua_ls = {
-				-- 	-- cmd = {...},
-				-- 	-- filetypes = { ...},
-				-- 	-- capabilities = {},
-				-- 	settings = {
-				-- 		Lua = {
-				-- 			completion = {
-				-- 				callSnippet = "Replace",
-				-- 			},
-				-- 			diagnostics = {
-				-- 				-- Get the language server to recognize the `vim` global
-				-- 				globals = { "vim" },
-				-- 				disable = { "missing-fields" },
-				-- 			},
-				-- 		},
-				-- 	},
-				-- },
-			}
-
-			-- Ensure the servers and tools above are installed
-			--  To check the current status of installed tools and/or manually install
-			--  other tools, you can run
-			--    :Mason
-			--
-			--  You can press `g?` for help in this menu.
-			require("mason").setup()
-
-			-- You can add other tools here that you want Mason to install
-			-- for you, so that they are available from within Neovim.
-			local ensure_installed = vim.tbl_keys(servers or {})
-			vim.list_extend(ensure_installed, {
-				"stylua",
-				"shellcheck",
-				"shfmt",
-				"shellharden",
-				"markdownlint",
-				"pyright",
-			})
-			-- require("mason-tool-installer").setup({ ensure_installed = ensure_installed })
-
-			require("mason-lspconfig").setup({
-				handlers = {
-					function(server_name)
-						local server = servers[server_name] or {}
-						-- This handles overriding only values explicitly passed
-						-- by the server configuration above. Useful when disabling
-						-- certain features of an LSP (for example, turning off formatting for tsserver)
-						server.capabilities = vim.tbl_deep_extend(
-							"force",
-							{},
-							capabilities,
-							server.capabilities or {}
-						)
-						require("lspconfig")[server_name].setup(server)
-					end,
-				},
-			})
-		end,
-	},
-
-	{
-		"junegunn/fzf.vim",
-		dependencies = {
-
-			"junegunn/fzf",
-		},
-	},
-
-	"justinmk/vim-dirvish",
-
-	{
-		"ludovicchabant/vim-gutentags",
-		enabled = function()
-			return vim.fn.executable("ctags") == 1
-		end,
-	},
-
-	{ -- Adds git related signs to the gutter, as well as utilities for managing changes
-		"lewis6991/gitsigns.nvim",
-		opts = {
-			signs = {
-				add = { text = "+" },
-				change = { text = "~" },
-				delete = { text = "_" },
-				topdelete = { text = "‾" },
-				changedelete = { text = "~" },
-			},
-		},
-	},
-
-	"machakann/vim-sandwich",
-
-	{
-		"L3MON4D3/LuaSnip",
-		dependencies = { "honza/vim-snippets" },
-	},
-
-	"michaeljsmith/vim-indent-object",
-
-	{ -- Highlight, edit, and navigate code
-		"nvim-treesitter/nvim-treesitter",
-		build = ":TSUpdate",
-		branch = 'main',
-		-- main = "nvim-treesitter.configs", -- Sets main module to use for opts
-		-- [[ Configure Treesitter ]] See `:help nvim-treesitter`
-		opts = {
-			ensure_installed = {
-				"bash",
-				"c",
-				"diff",
-				"html",
-				"lua",
-				"luadoc",
-				"markdown",
-				"markdown_inline",
-				"query",
-				"vim",
-				"vimdoc",
-			},
-			-- Autoinstall languages that are not installed
-			auto_install = true,
-			highlight = {
-				enable = true,
-				-- Some languages depend on vim's regex highlighting system (such as Ruby) for indent rules.
-				--  If you are experiencing weird indenting issues, add the language to
-				--  the list of additional_vim_regex_highlighting and disabled languages for indent.
-				-- disable = { "vhdl" },
-				additional_vim_regex_highlighting = { "ruby" },
-			},
-			indent = { enable = true, disable = { "ruby" } },
-		},
-		-- There are additional nvim-treesitter modules that you can use to interact
-		-- with nvim-treesitter. You should go explore a few and see what interests you:
-		--
-		--    - Incremental selection: Included, see `:help nvim-treesitter-incremental-selection-mod`
-		--    - Show your current context: https://github.com/nvim-treesitter/nvim-treesitter-context
-		--    - Treesitter + textobjects: https://github.com/nvim-treesitter/nvim-treesitter-textobjects
-	},
-
-	"nvim-lualine/lualine.nvim",
-	"simnalamburt/vim-mundo",
-
-	{
-		"skywind3000/asynctasks.vim",
-		dependencies = { "skywind3000/asyncrun.vim" },
-	},
-
-	{ -- Autoformat
-		"stevearc/conform.nvim",
-		lazy = false,
-		keys = {},
-		opts = {
-			notify_on_error = false,
-
-			format_on_save = function(bufnr)
-				if vim.g.disable_autoformat or vim.b[bufnr].disable_autoformat then
-					return
-				end
-				-- Disable "format_on_save lsp_fallback" for languages that don't
-				-- have a well standardized coding style. You can add additional
-				-- languages here or re-enable it for the disabled ones.
-				local disable_filetypes = { c = true, cpp = true }
-				return {
-					timeout_ms = 500,
-					lsp_fallback = not disable_filetypes[vim.bo[bufnr].filetype],
-				}
-			end,
-			formatters_by_ft = {
-				lua = { "stylua" },
-				sh = { "shfmt", "shellharden" },
-				markdown = { "markdownlint" },
-				--
-				-- You can use a sub-list to tell conform to run *until* a formatter
-				-- is found.
-				-- javascript = { { "prettierd", "prettier" } },
-			},
-			formatters = {
-				shfmt = {
-					prepend_args = { "-i", "4", "-ci", "-bn" },
-				},
-			},
-		},
-	},
-
-	{ -- Autocompletion
-		"hrsh7th/nvim-cmp",
-		-- event = 'InsertEnter',
-		dependencies = {
-			-- Snippet Engine & its associated nvim-cmp source
-			{
-				"L3MON4D3/LuaSnip",
-				build = (function()
-					-- Build Step is needed for regex support in snippets.
-					-- This step is not supported in many windows environments.
-					-- Remove the below condition to re-enable on windows.
-					if vim.fn.has("win32") == 1 or vim.fn.executable("make") == 0 then
-						return
-					end
-					return "make install_jsregexp"
-				end)(),
-				dependencies = {
-					-- `friendly-snippets` contains a variety of premade snippets.
-					--    See the README about individual language/framework/plugin snippets:
-					--    https://github.com/rafamadriz/friendly-snippets
-					-- {
-					--   'rafamadriz/friendly-snippets',
-					--   config = function()
-					--     require('luasnip.loaders.from_vscode').lazy_load()
-					--   end,
-					-- },
-				},
-			},
-			"saadparwaiz1/cmp_luasnip",
-
-			-- Adds other completion capabilities.
-			--  nvim-cmp does not ship with all sources by default. They are split
-			--  into multiple repos for maintenance purposes.
-			"hrsh7th/cmp-nvim-lsp",
-			"hrsh7th/cmp-path",
-			"hrsh7th/cmp-buffer",
-		},
-
-		config = function()
-			-- See `:help cmp`
-			local cmp = require("cmp")
-			local luasnip = require("luasnip")
-			luasnip.config.setup({})
-
-			cmp.setup({
-				snippet = {
-					expand = function(args)
-						luasnip.lsp_expand(args.body)
-					end,
-				},
-				-- completion = { completeopt = "menu,menuone,noinsert" },
-				completion = { autocomplete = false, completeopt = "menuone,noselect" },
-
-				-- For an understanding of why these mappings were
-				-- chosen, you will need to read `:help ins-completion`
-				--
-				-- No, but seriously. Please read `:help ins-completion`, it is really good!
-				mapping = cmp.mapping.preset.insert({
-					["<C-n>"] = cmp.mapping.select_next_item(),
-					["<C-p>"] = cmp.mapping.select_prev_item(),
-					["<C-b>"] = cmp.mapping.scroll_docs(-4),
-					["<C-f>"] = cmp.mapping.scroll_docs(4),
-					["<C-y>"] = cmp.mapping.confirm({ select = true }),
-					["<C-Space>"] = cmp.mapping.complete({}),
-
-					-- Think of <c-l> as moving to the right of your snippet expansion.
-					--  So if you have a snippet that's like:
-					--  function $name($args)
-					--    $body
-					--  end
-					--
-					-- <c-l> will move you to the right of each of the expansion locations.
-					-- <c-h> is similar, except moving you backwards.
-					["<C-l>"] = cmp.mapping(function()
-						if luasnip.expand_or_locally_jumpable() then
-							luasnip.expand_or_jump()
-						end
-					end, { "i", "s" }),
-					["<C-h>"] = cmp.mapping(function()
-						if luasnip.locally_jumpable(-1) then
-							luasnip.jump(-1)
-						end
-					end, { "i", "s" }),
-
-					-- For more advanced Luasnip keymaps (e.g. selecting choice nodes, expansion) see:
-					--    https://github.com/L3MON4D3/LuaSnip?tab=readme-ov-file#keymaps
-				}),
-				sources = {
-					{ name = "nvim_lsp" },
-					{ name = "luasnip" },
-					{
-						name = "buffer",
-						option = {
-							get_bufnrs = function()
-								return vim.api.nvim_list_bufs()
-							end,
-						},
-					},
-					{ name = "path" },
-				},
-			})
-		end,
-	},
-
-	-- Jump to the definition of the word under your cursor.
-	--  This is where a variable was first declared, or where a function is defined, etc.
-	--  To jump back, press <C-t>.
-
-	"ThePrimeagen/git-worktree.nvim",
-	"tommcdo/vim-lion",
-	"tpope/vim-eunuch",
-	"tpope/vim-repeat",
-	"tpope/vim-fugitive",
-	"vim-scripts/DoxygenToolkit.vim",
-
-	{ -- Linting
-		"mfussenegger/nvim-lint",
-		event = { "BufReadPre", "BufNewFile" },
-		config = function()
-			local lint = require("lint")
-			lint.linters_by_ft = {
-				markdown = { "markdownlint" },
-				sh = { "shellcheck" },
-			}
-
-			local shellcheck = require("lint").linters.shellcheck
-			shellcheck.args = {
-				"--format=json",
-				"--source-path=SCRIPTDIR",
-				"-x",
-				"-",
-			}
-
-			-- Create autocommand which carries out the actual linting
-			-- on the specified events.
-			local lint_augroup = vim.api.nvim_create_augroup("lint", { clear = true })
-			vim.api.nvim_create_autocmd({ "BufEnter", "BufWritePost", "InsertLeave" }, {
-				group = lint_augroup,
-				callback = function()
-					require("lint").try_lint()
-				end,
-			})
-		end,
-	},
-	{
-		"coder/claudecode.nvim",
-		dependencies = { "folke/snacks.nvim" },
-		config = true,
-		-- keys = {
-		-- 	{ "<leader>a", nil, desc = "AI/Claude Code" },
-		-- 	{ "<leader>ac", "<cmd>ClaudeCode<cr>", desc = "Toggle Claude" },
-		-- 	{ "<leader>af", "<cmd>ClaudeCodeFocus<cr>", desc = "Focus Claude" },
-		-- 	{ "<leader>ar", "<cmd>ClaudeCode --resume<cr>", desc = "Resume Claude" },
-		-- 	{ "<leader>aC", "<cmd>ClaudeCode --continue<cr>", desc = "Continue Claude" },
-		-- 	{ "<leader>am", "<cmd>ClaudeCodeSelectModel<cr>", desc = "Select Claude model" },
-		-- 	{ "<leader>ab", "<cmd>ClaudeCodeAdd %<cr>", desc = "Add current buffer" },
-		-- 	{ "<leader>as", "<cmd>ClaudeCodeSend<cr>", mode = "v", desc = "Send to Claude" },
-		-- 	{
-		-- 		"<leader>as",
-		-- 		"<cmd>ClaudeCodeTreeAdd<cr>",
-		-- 		desc = "Add file",
-		-- 		ft = { "NvimTree", "neo-tree", "oil", "minifiles", "netrw" },
-		-- 	},
-		-- 	-- Diff management
-		-- 	{ "<leader>aa", "<cmd>ClaudeCodeDiffAccept<cr>", desc = "Accept diff" },
-		-- 	{ "<leader>ad", "<cmd>ClaudeCodeDiffDeny<cr>", desc = "Deny diff" },
-		-- },
-	},
-	-- {
-	-- 	"saghen/blink.cmp",
-	-- 	version = "1.*",
-	-- 	opts = {
-	-- 		snippets = { preset = "luasnip" },
-	-- 		-- Default list of enabled providers defined so that you can extend it
-	-- 		-- elsewhere in your config, without redefining it, due to `opts_extend`
-	-- 		fuzzy = {
-	-- 			sorts = {
-	-- 				"exact",
-	-- 			},
-	-- 		},
-	-- 		sources = {
-	-- 			default = { "buffer", "lsp", "path", "snippets" },
-	-- 		},
-	-- 		-- 	providers = {
-	-- 		-- 		buffer = {
-	-- 		-- 			opts = {
-	-- 		-- 				-- or (recommended) filter to only "normal" buffers
-	-- 		-- 				get_bufnrs = function()
-	-- 		-- 					return vim.tbl_filter(function(bufnr)
-	-- 		-- 						return vim.bo[bufnr].buftype == ""
-	-- 		-- 					end, vim.api.nvim_list_bufs())
-	-- 		-- 				end,
-	-- 		-- 			},
-	-- 		-- 		},
-	-- 		-- 	},
-	-- 		-- },
-	--
-	-- 		completion = {
-	-- 			accept = { auto_brackets = { enabled = false } },
-	-- 			-- ghost_text = { enabled = true },
-	-- 			list = { selection = { preselect = true, auto_insert = true } },
-	-- 			menu = {
-	-- 				-- Don't automatically show the completion menu
-	-- 				auto_show = false,
-	-- 				-- nvim-cmp style menu
-	-- 				draw = {
-	-- 					columns = {
-	-- 						{ "label", "label_description", gap = 1 },
-	-- 						{ "kind_icon", "kind", gap = 1 },
-	-- 					},
-	-- 				},
-	-- 			},
-	-- 		},
-	-- 		-- keymap = { preset = "default" },
-	-- 		keymap = {
-	-- 			-- preset = "default",
-	-- 			-- set to 'none' to disable the 'default' preset
-	-- 			-- show with a list of providers
-	-- 			-- ['<C-space>'] = { function(cmp) cmp.show({ providers = { 'snippets' } }) end },
-	-- 			-- control whether the next command will be run when using a function
-	-- 			["<C-n>"] = {
-	-- 				function(cmp)
-	-- 					if not cmp.visible then
-	-- 						return cmp.show_and_insert()
-	-- 					end
-	-- 				end,
-	-- 				"select_next",
-	-- 				"fallback",
-	-- 			},
-	-- 			["<C-p>"] = {
-	-- 				function(cmp)
-	-- 					if not cmp.visible then
-	-- 						return cmp.show_and_insert()
-	-- 					end
-	-- 				end,
-	-- 				"select_prev",
-	-- 				"fallback",
-	-- 			},
-	-- 			-- ["<Tab>"] = {},
-	-- 			-- ["<S-Tab>"] = {},
-	-- 		},
-	-- 	},
-	-- },
+-- Build steps run after install/update via PackChanged autocmd
+vim.api.nvim_create_autocmd("PackChanged", {
+	callback = function(ev)
+		local name = ev.data and ev.data.name or ""
+		local path = ev.data and ev.data.path or ""
+		if name == "telescope-fzf-native.nvim" and vim.fn.executable("make") == 1 then
+			vim.fn.system({ "make", "-C", path })
+		end
+		if name == "nvim-treesitter" then
+			vim.cmd("TSUpdate")
+		end
+		if name == "LuaSnip" and vim.fn.has("win32") == 0 and vim.fn.executable("make") == 1 then
+			vim.fn.system({ "make", "-C", path, "install_jsregexp" })
+		end
+	end,
 })
+
+-- Colorscheme must load first (replaces priority = 1000)
+vim.pack.add({ gh("rktjmp/lush.nvim") })
+vim.pack.add({ gh("alancanniff/twotone") })
+vim.cmd.colorscheme("twotone")
+
+-- Simple plugins — no build steps, no setup needed
+vim.pack.add({
+	gh("fidian/hexmode"),
+	gh("justinmk/vim-dirvish"),
+	gh("machakann/vim-sandwich"),
+	gh("michaeljsmith/vim-indent-object"),
+	gh("ThePrimeagen/git-worktree.nvim"),
+	gh("tommcdo/vim-lion"),
+	gh("tpope/vim-eunuch"),
+	gh("tpope/vim-repeat"),
+	gh("tpope/vim-fugitive"),
+	gh("vim-scripts/DoxygenToolkit.vim"),
+	gh("simnalamburt/vim-mundo"),
+	gh("skywind3000/asyncrun.vim"),
+	gh("skywind3000/asynctasks.vim"),
+})
+
+-- Telescope (deps first)
+vim.pack.add({ gh("nvim-lua/plenary.nvim") })
+vim.pack.add({ gh("nvim-telescope/telescope-ui-select.nvim") })
+if vim.fn.executable("make") == 1 then
+	vim.pack.add({ gh("nvim-telescope/telescope-fzf-native.nvim") })
+end
+vim.pack.add({ gh("nvim-telescope/telescope.nvim") })
+
+-- lazydev — was ft = "lua" lazy load; loading eagerly is fine, it's small
+vim.pack.add({ gh("folke/lazydev.nvim") })
+require("lazydev").setup({
+	library = {
+		{ path = "${3rd}/luv/library", words = { "vim%.uv" } },
+	},
+})
+
+-- LSP (deps first)
+vim.pack.add({ gh("williamboman/mason.nvim") })
+vim.pack.add({ gh("williamboman/mason-lspconfig.nvim") })
+vim.pack.add({ gh("WhoIsSethDaniel/mason-tool-installer.nvim") })
+vim.pack.add({ gh("neovim/nvim-lspconfig") })
+do
+	local capabilities = vim.lsp.protocol.make_client_capabilities()
+	local servers = {}
+	require("mason").setup()
+	local ensure_installed = vim.tbl_keys(servers or {})
+	vim.list_extend(ensure_installed, {
+		"stylua",
+		"shellcheck",
+		"shfmt",
+		"shellharden",
+		"markdownlint",
+		"pyright",
+	})
+	require("mason-lspconfig").setup({
+		handlers = {
+			function(server_name)
+				local server = servers[server_name] or {}
+				server.capabilities = vim.tbl_deep_extend(
+					"force",
+					{},
+					capabilities,
+					server.capabilities or {}
+				)
+				require("lspconfig")[server_name].setup(server)
+			end,
+		},
+	})
+end
+
+-- FZF
+vim.pack.add({ gh("junegunn/fzf") })
+vim.pack.add({ gh("junegunn/fzf.vim") })
+
+-- Gutentags (conditional on ctags being available)
+if vim.fn.executable("ctags") == 1 then
+	vim.pack.add({ gh("ludovicchabant/vim-gutentags") })
+end
+
+-- Gitsigns
+vim.pack.add({ gh("lewis6991/gitsigns.nvim") })
+require("gitsigns").setup({
+	signs = {
+		add = { text = "+" },
+		change = { text = "~" },
+		delete = { text = "_" },
+		topdelete = { text = "‾" },
+		changedelete = { text = "~" },
+	},
+})
+
+-- Snippets (build step handled by PackChanged autocmd above)
+vim.pack.add({ gh("honza/vim-snippets") })
+vim.pack.add({ gh("L3MON4D3/LuaSnip") })
+
+-- Treesitter (build :TSUpdate handled by PackChanged autocmd above)
+vim.pack.add({ { src = gh("nvim-treesitter/nvim-treesitter"), version = "main" } })
+require("nvim-treesitter").setup({
+	ensure_installed = {
+		"bash",
+		"c",
+		"diff",
+		"html",
+		"lua",
+		"luadoc",
+		"markdown",
+		"markdown_inline",
+		"query",
+		"vim",
+		"vimdoc",
+	},
+	auto_install = true,
+	highlight = {
+		enable = true,
+		additional_vim_regex_highlighting = { "ruby" },
+	},
+	indent = { enable = true, disable = { "ruby" } },
+})
+
+-- Lualine — full config lives in after/plugin/lualine.lua
+vim.pack.add({ gh("nvim-lualine/lualine.nvim") })
+
+-- Conform (autoformat) — FormatToggle/Disable/Enable commands in after/plugin/conform.lua
+vim.pack.add({ gh("stevearc/conform.nvim") })
+require("conform").setup({
+	notify_on_error = false,
+	format_on_save = function(bufnr)
+		if vim.g.disable_autoformat or vim.b[bufnr].disable_autoformat then
+			return
+		end
+		local disable_filetypes = { c = true, cpp = true }
+		return {
+			timeout_ms = 500,
+			lsp_fallback = not disable_filetypes[vim.bo[bufnr].filetype],
+		}
+	end,
+	formatters_by_ft = {
+		lua = { "stylua" },
+		sh = { "shfmt", "shellharden" },
+		markdown = { "markdownlint" },
+	},
+	formatters = {
+		shfmt = {
+			prepend_args = { "-i", "4", "-ci", "-bn" },
+		},
+	},
+})
+
+-- nvim-cmp completion (deps first, then setup)
+vim.pack.add({
+	gh("saadparwaiz1/cmp_luasnip"),
+	gh("hrsh7th/cmp-nvim-lsp"),
+	gh("hrsh7th/cmp-path"),
+	gh("hrsh7th/cmp-buffer"),
+})
+vim.pack.add({ gh("hrsh7th/nvim-cmp") })
+do
+	local cmp = require("cmp")
+	local luasnip = require("luasnip")
+	luasnip.config.setup({})
+
+	cmp.setup({
+		snippet = {
+			expand = function(args)
+				luasnip.lsp_expand(args.body)
+			end,
+		},
+		completion = { autocomplete = false, completeopt = "menuone,noselect" },
+		mapping = cmp.mapping.preset.insert({
+			["<C-n>"] = cmp.mapping.select_next_item(),
+			["<C-p>"] = cmp.mapping.select_prev_item(),
+			["<C-b>"] = cmp.mapping.scroll_docs(-4),
+			["<C-f>"] = cmp.mapping.scroll_docs(4),
+			["<C-y>"] = cmp.mapping.confirm({ select = true }),
+			["<C-Space>"] = cmp.mapping.complete({}),
+			["<C-l>"] = cmp.mapping(function()
+				if luasnip.expand_or_locally_jumpable() then
+					luasnip.expand_or_jump()
+				end
+			end, { "i", "s" }),
+			["<C-h>"] = cmp.mapping(function()
+				if luasnip.locally_jumpable(-1) then
+					luasnip.jump(-1)
+				end
+			end, { "i", "s" }),
+		}),
+		sources = {
+			{ name = "nvim_lsp" },
+			{ name = "luasnip" },
+			{
+				name = "buffer",
+				option = {
+					get_bufnrs = function()
+						return vim.api.nvim_list_bufs()
+					end,
+				},
+			},
+			{ name = "path" },
+		},
+	})
+end
+
+-- nvim-lint — was event = {"BufReadPre","BufNewFile"} lazy load;
+-- the config body already creates its own autocmd so eager load loses nothing
+vim.pack.add({ gh("mfussenegger/nvim-lint") })
+do
+	local lint = require("lint")
+	lint.linters_by_ft = {
+		markdown = { "markdownlint" },
+		sh = { "shellcheck" },
+	}
+
+	local shellcheck = require("lint").linters.shellcheck
+	shellcheck.args = {
+		"--format=json",
+		"--source-path=SCRIPTDIR",
+		"-x",
+		"-",
+	}
+
+	local lint_augroup = vim.api.nvim_create_augroup("lint", { clear = true })
+	vim.api.nvim_create_autocmd({ "BufEnter", "BufWritePost", "InsertLeave" }, {
+		group = lint_augroup,
+		callback = function()
+			require("lint").try_lint()
+		end,
+	})
+end
+
+-- claudecode.nvim (snacks.nvim is a required dep)
+vim.pack.add({ gh("folke/snacks.nvim") })
+vim.pack.add({ gh("coder/claudecode.nvim") })
+require("claudecode").setup()
+
+-- NOTE: one-time migration step (run once in shell, not here):
+--   rm -rf ~/.local/share/nvim/lazy
+
 --- }}}
