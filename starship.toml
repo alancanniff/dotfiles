@@ -2,6 +2,7 @@ format = '''
 $time$python$username$hostname$directory$git_branch$git_commit$git_state$git_metrics
 ${custom.toolbox}\$ 
 '''
+command_timeout = 1000
 
 [python]
 format = '[(\($virtualenv\) )]($style)'

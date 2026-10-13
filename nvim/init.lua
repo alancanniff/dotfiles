@@ -23,7 +23,6 @@ vim.o.backup = true
 vim.opt.backupdir = vim.opt.backupdir - "."
 
 vim.o.wrap = false
-vim.o.pumheight = 20
 
 vim.o.cmdheight = 2
 vim.o.confirm = true
@@ -250,7 +249,7 @@ vim.keymap.set(
 )
 
 vim.keymap.set("c", "<C-p>", function()
-	return vim.fn.wildmenumode == 1 and "<C-p>" or "<Up>"
+	return vim.fn.wildmenumode() == 1 and "<C-p>" or "<Up>"
 end, { expr = true })
 
 vim.keymap.set("c", "<C-n>", function()
@@ -268,7 +267,14 @@ vim.api.nvim_create_autocmd({ "BufNewFile", "BufRead" }, {
 	callback = function()
 		vim.opt.filetype = "groovy"
 	end,
-	desc = "Set line number and disable cursorline / column",
+})
+
+vim.api.nvim_create_autocmd({ "BufNewFile", "BufRead" }, {
+	group = general_group,
+	pattern = "exture-fep.ini",
+	callback = function()
+		vim.opt.filetype = "json"
+	end,
 })
 
 vim.api.nvim_create_autocmd("FileType", {
@@ -330,13 +336,46 @@ vim.api.nvim_create_autocmd("TermEnter", {
 	desc = "Set esc in the terminal window",
 })
 
+local bigfile_group = vim.api.nvim_create_augroup("BigFileSettings", { clear = true })
+
+vim.api.nvim_create_autocmd({ "BufReadPre" }, {
+	group = bigfile_group,
+	pattern = "*",
+	callback = function(ev)
+		-- Set threshold (e.g., 2 MB)
+		local max_filesize = 2 * 1024 * 1024
+		local check, err = vim.uv.fs_stat(ev.match)
+
+		if check and check.size > max_filesize then
+			-- Disable heavy UI/editing options
+			vim.opt_local.syntax = "off"
+			vim.opt_local.swapfile = false
+			vim.opt_local.bufhidden = "unload"
+			vim.opt_local.undolevels = -1
+			vim.opt_local.foldmethod = "manual"
+
+			-- Stop Treesitter manually if it targets this buffer
+			local ok, ts = pcall(require, "nvim-treesitter.configs")
+			if ok then
+				vim.cmd("TSBufDisable underline")
+				vim.cmd("TSBufDisable highlight")
+			end
+
+			-- Note: You may also need to configure your LSP launch logic
+			-- to check vim.bo.filetype or file size before attaching.
+		end
+	end,
+})
+
 -- }}}
 
 -- Package {{{
 
 -- vim.pack.add() takes a LIST of specs. Strings must be full URLs.
 -- Using a helper to avoid repeating https://github.com/ everywhere.
-local gh = function(x) return 'https://github.com/' .. x end
+local gh = function(x)
+	return "https://github.com/" .. x
+end
 
 -- Build steps run after install/update via PackChanged autocmd
 vim.api.nvim_create_autocmd("PackChanged", {
@@ -365,25 +404,25 @@ vim.pack.add({
 	gh("fidian/hexmode"),
 	gh("justinmk/vim-dirvish"),
 	gh("machakann/vim-sandwich"),
-	gh("michaeljsmith/vim-indent-object"),
-	gh("ThePrimeagen/git-worktree.nvim"),
+	-- gh("michaeljsmith/vim-indent-object"),
+	-- gh("ThePrimeagen/git-worktree.nvim"),
 	gh("tommcdo/vim-lion"),
 	gh("tpope/vim-eunuch"),
 	gh("tpope/vim-repeat"),
 	gh("tpope/vim-fugitive"),
-	gh("vim-scripts/DoxygenToolkit.vim"),
-	gh("simnalamburt/vim-mundo"),
+	-- gh("vim-scripts/DoxygenToolkit.vim"),
+	-- gh("simnalamburt/vim-mundo"),
 	gh("skywind3000/asyncrun.vim"),
 	gh("skywind3000/asynctasks.vim"),
 })
 
 -- Telescope (deps first)
-vim.pack.add({ gh("nvim-lua/plenary.nvim") })
-vim.pack.add({ gh("nvim-telescope/telescope-ui-select.nvim") })
-if vim.fn.executable("make") == 1 then
-	vim.pack.add({ gh("nvim-telescope/telescope-fzf-native.nvim") })
-end
-vim.pack.add({ gh("nvim-telescope/telescope.nvim") })
+-- vim.pack.add({ gh("nvim-lua/plenary.nvim") })
+-- vim.pack.add({ gh("nvim-telescope/telescope-ui-select.nvim") })
+-- if vim.fn.executable("make") == 1 then
+-- 	vim.pack.add({ gh("nvim-telescope/telescope-fzf-native.nvim") })
+-- end
+-- vim.pack.add({ gh("nvim-telescope/telescope.nvim") })
 
 -- lazydev — was ft = "lua" lazy load; loading eagerly is fine, it's small
 vim.pack.add({ gh("folke/lazydev.nvim") })
@@ -415,12 +454,8 @@ do
 		handlers = {
 			function(server_name)
 				local server = servers[server_name] or {}
-				server.capabilities = vim.tbl_deep_extend(
-					"force",
-					{},
-					capabilities,
-					server.capabilities or {}
-				)
+				server.capabilities =
+					vim.tbl_deep_extend("force", {}, capabilities, server.capabilities or {})
 				require("lspconfig")[server_name].setup(server)
 			end,
 		},
@@ -497,10 +532,14 @@ require("conform").setup({
 		lua = { "stylua" },
 		sh = { "shfmt", "shellharden" },
 		markdown = { "markdownlint" },
+		json = { "jq" },
 	},
 	formatters = {
 		shfmt = {
 			prepend_args = { "-i", "4", "-ci", "-bn" },
+		},
+		jq = {
+			args = { "--indent", "2" },
 		},
 	},
 })
@@ -587,10 +626,11 @@ do
 end
 
 -- claudecode.nvim (snacks.nvim is a required dep)
-vim.pack.add({ gh("folke/snacks.nvim") })
-vim.pack.add({ gh("coder/claudecode.nvim") })
-require("claudecode").setup()
+-- vim.pack.add({ gh("folke/snacks.nvim") })
+-- vim.pack.add({ gh("coder/claudecode.nvim") })
+-- require("claudecode").setup()
 
+vim.cmd("packadd nvim.undotree")
 -- NOTE: one-time migration step (run once in shell, not here):
 --   rm -rf ~/.local/share/nvim/lazy
 
