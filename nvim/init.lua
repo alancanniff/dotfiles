@@ -351,7 +351,7 @@ vim.api.nvim_create_autocmd({ "BufReadPre" }, {
 			vim.opt_local.syntax = "off"
 			vim.opt_local.swapfile = false
 			vim.opt_local.bufhidden = "unload"
-			vim.opt_local.undolevels = -1
+			-- vim.opt_local.undolevels = -1
 			vim.opt_local.foldmethod = "manual"
 
 			-- Stop Treesitter manually if it targets this buffer
@@ -625,13 +625,6 @@ do
 	})
 end
 
--- claudecode.nvim (snacks.nvim is a required dep)
--- vim.pack.add({ gh("folke/snacks.nvim") })
--- vim.pack.add({ gh("coder/claudecode.nvim") })
--- require("claudecode").setup()
-
 vim.cmd("packadd nvim.undotree")
--- NOTE: one-time migration step (run once in shell, not here):
---   rm -rf ~/.local/share/nvim/lazy
 
 --- }}}

@@ -1,1 +1,0 @@
-/home/acanniff/projects/fzf/shell/key-bindings.fish
