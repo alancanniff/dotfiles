@@ -448,7 +448,6 @@ do
 		"shfmt",
 		"shellharden",
 		"markdownlint",
-		"pyright",
 	})
 	require("mason-lspconfig").setup({
 		handlers = {
