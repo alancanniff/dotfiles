@@ -40,18 +40,12 @@ vim.o.shiftwidth = 4
 vim.o.expandtab = true
 
 vim.o.virtualedit = "all"
-vim.o.history = 10000
 vim.o.scrolloff = 3
 vim.o.sidescrolloff = 5
 vim.o.sidescroll = 5
-vim.o.visualbell = true
-vim.o.infercase = false
-
---Set highlight on search
-vim.o.hlsearch = true
 
 --Make line numbers default
-vim.wo.number = true
+vim.o.number = true
 
 --Enable mouse mode
 vim.o.mouse = "nv"
@@ -68,10 +62,7 @@ vim.o.smartcase = true
 
 --Decrease update time
 vim.o.updatetime = 250
-vim.wo.signcolumn = "yes"
-
---Set colorscheme
-vim.o.termguicolors = true
+vim.o.signcolumn = "yes"
 
 -- Set completeopt to have a better completion experience
 vim.o.completeopt = "menuone,noselect"
@@ -85,7 +76,6 @@ vim.opt.listchars = vim.opt.listchars + { tab = "▸ ", trail = "·" }
 -- vim.opt.listchars = { tab = "» ", trail = "·", nbsp = "␣" }
 
 vim.o.timeoutlen = 300
-vim.o.lazyredraw = true
 
 -- disable some of the built in plugins
 -- vim.g.loaded_netrwPlugin = 1
@@ -104,15 +94,6 @@ vim.g.loaded_ruby_provider = 0
 -- - "solid": Adds padding by a single whitespace cell.
 -- - "shadow": A drop shadow effect by blending with the background.
 -- vim.o.winborder = "single"
-
-vim.diagnostic.config({
-	virtual_text = false,
-	virtual_lines = false,
-	signs = true,
-	underline = true,
-	update_in_insert = false,
-	severity_sort = false,
-})
 -- }}}
 
 -- Commands  {{{
@@ -221,7 +202,8 @@ vim.keymap.set("i", "<RightDrag>", "<Nop>")
 vim.keymap.set("i", "<RightRelease>", "<MiddleRelease>")
 vim.keymap.set("i", "<RightMouse>", "<MiddleMouse>")
 
-vim.keymap.set({ "n", "i", "x", "c", "t" }, "<LeftRelease>", '"+y')
+-- Visual mode only: in Normal mode a plain click would leave "+y waiting for a motion
+vim.keymap.set("x", "<LeftRelease>", '"+y', { desc = "Copy mouse selection to the clipboard" })
 
 vim.keymap.set("n", "'", "`", { desc = "Make ' go to exact postition" })
 vim.keymap.set("n", "`", "'", { desc = "make ` go to begining of line" })
@@ -265,20 +247,28 @@ end, { expr = true })
 
 local general_group = vim.api.nvim_create_augroup("general", { clear = true })
 
-vim.api.nvim_create_autocmd({ "BufNewFile", "BufRead" }, {
-	group = general_group,
-	pattern = "Jenkinsfile*",
-	callback = function()
-		vim.opt.filetype = "groovy"
-	end,
-})
-
-vim.api.nvim_create_autocmd({ "BufNewFile", "BufRead" }, {
-	group = general_group,
-	pattern = "exture-fep.ini",
-	callback = function()
-		vim.opt.filetype = "json"
-	end,
+-- Only overrides that stock detection gets wrong or misses (check with
+-- :lua print(vim.filetype.match({ filename = "x.do" })) before adding one).
+vim.filetype.add({
+	extension = {
+		["do"] = "tcl", -- stock: stata
+		ttcl = "tcl",
+		xdc = "tcl",
+		sdc = "tcl", -- stock: sdc
+		pdc = "tcl", -- stock: pandoc
+		fdc = "tcl",
+		vhdm = "vhdl",
+		psl = "vhdl", -- stock: psl
+		erf = "erf",
+	},
+	filename = {
+		SConscript = "python",
+		["exture-fep.ini"] = "json", -- stock: dosini
+	},
+	pattern = {
+		["Jenkinsfile.+"] = "groovy", -- stock only knows plain Jenkinsfile
+		[".+%.bashrc"] = "sh", -- stock only knows .bashrc itself
+	},
 })
 
 vim.api.nvim_create_autocmd("FileType", {
@@ -294,48 +284,46 @@ vim.api.nvim_create_autocmd("FileType", {
 	group = general_group,
 	pattern = "*",
 	callback = function()
-		vim.opt.formatoptions = vim.opt.formatoptions + { "j", "c" }
-		vim.opt.formatoptions = vim.opt.formatoptions - { "r", "o" }
+		-- String form: a list like { "j", "c" } is read as a map and adds flags "1" and "2"
+		vim.opt_local.formatoptions:append("jc")
+		vim.opt_local.formatoptions:remove({ "r", "o" })
 	end,
-	desc = "Set some global formatting options",
+	desc = "Set some formatting options for every filetype",
 })
 
-vim.api.nvim_create_autocmd("BufEnter", {
+local function set_cursor_cross(on)
+	vim.opt_local.cursorline = on
+	vim.opt_local.cursorcolumn = on
+end
+
+-- BufWinEnter as well, because a help buffer gets its filetype after WinEnter
+vim.api.nvim_create_autocmd({ "WinEnter", "BufWinEnter" }, {
 	group = general_group,
-	pattern = "*",
 	callback = function()
-		if vim.o.filetype ~= "help" then
-			vim.opt.cursorcolumn = true
-			vim.opt.cursorline = true
-			vim.opt.number = true
-		end
+		set_cursor_cross(vim.bo.filetype ~= "help")
 	end,
-	desc = "Set line number and disable cursorline / column",
+	desc = "Show cursorline / column in the active window, except in help",
 })
 
-vim.api.nvim_create_autocmd("BufLeave", {
+vim.api.nvim_create_autocmd("WinLeave", {
 	group = general_group,
-	pattern = "*",
 	callback = function()
-		if vim.o.filetype ~= "help" then
-			vim.opt.cursorcolumn = false
-			vim.opt.cursorline = false
-			vim.opt.relativenumber = false
-			vim.opt.number = true
-		end
+		set_cursor_cross(false)
 	end,
-	desc = "Set line number and disable cursorline / column",
+	desc = "Hide cursorline / column in inactive windows",
 })
 
-vim.api.nvim_create_autocmd("TermEnter", {
+vim.api.nvim_create_autocmd("TermOpen", {
 	group = general_group,
-	pattern = "*",
-	callback = function()
-		if vim.o.filetype ~= "fzf" then
-			vim.keymap.set("t", "<Esc><Esc>", "<C-\\><C-n>", { buffer = true })
-			-- vim.keymap.set("t", "<Esc>", [[<C-\><C-n>]], { desc = "Enable Esc in terminal mode" })
-			vim.keymap.set("t", "<C-w>", [[<C-\><C-n><C-w>]], { buffer = true })
-		end
+	callback = function(ev)
+		-- fzf.vim sets its filetype just after the terminal opens, so check once that has run
+		vim.schedule(function()
+			if not vim.api.nvim_buf_is_valid(ev.buf) or vim.bo[ev.buf].filetype == "fzf" then
+				return
+			end
+			vim.keymap.set("t", "<Esc><Esc>", "<C-\\><C-n>", { buffer = ev.buf })
+			vim.keymap.set("t", "<C-w>", [[<C-\><C-n><C-w>]], { buffer = ev.buf })
+		end)
 	end,
 	desc = "Set esc in the terminal window",
 })
@@ -627,7 +615,7 @@ require("conform").setup({
 		local disable_filetypes = { c = true, cpp = true }
 		return {
 			timeout_ms = 500,
-			lsp_fallback = not disable_filetypes[vim.bo[bufnr].filetype],
+			lsp_format = disable_filetypes[vim.bo[bufnr].filetype] and "never" or "fallback",
 		}
 	end,
 	formatters_by_ft = {

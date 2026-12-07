@@ -23,4 +23,3 @@ if exists('g:fvim_loaded')
     nnoremap <A-CR> :FVimToggleFullScreen<CR>
 endif
 
-set novisualbell 

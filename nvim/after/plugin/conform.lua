@@ -1,12 +1,11 @@
-ok, pkg = pcall(require, "conform")
-
-if not ok then
+if not pcall(require, "conform") then
 	return
 end
 
+-- Without a bang these act on the current buffer; with a bang, globally.
+
 vim.api.nvim_create_user_command("FormatToggle", function(args)
 	if args.bang then
-		-- FormatDisable! will disable formatting globally
 		vim.g.disable_autoformat = not vim.g.disable_autoformat
 	else
 		vim.b.disable_autoformat = not vim.b.disable_autoformat
@@ -18,10 +17,9 @@ end, {
 
 vim.api.nvim_create_user_command("FormatDisable", function(args)
 	if args.bang then
-		-- FormatDisable! will disable formatting just for this buffer
-		vim.b.disable_autoformat = true
-	else
 		vim.g.disable_autoformat = true
+	else
+		vim.b.disable_autoformat = true
 	end
 end, {
 	desc = "Disable autoformat-on-save",
