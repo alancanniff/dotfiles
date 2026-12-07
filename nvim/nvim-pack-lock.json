@@ -1,9 +1,5 @@
 {
   "plugins": {
-    "DoxygenToolkit.vim": {
-      "rev": "afd8663d36d2ec19d26befdb10e89e912d26bbd3",
-      "src": "https://github.com/vim-scripts/DoxygenToolkit.vim"
-    },
     "asyncrun.vim": {
       "rev": "98d3c0fdeb983f0ef62fe3a49da440f6d2c045ce",
       "src": "https://github.com/skywind3000/asyncrun.vim"
@@ -11,10 +7,6 @@
     "asynctasks.vim": {
       "rev": "14892013f671614afae315f91ed5ef700334e773",
       "src": "https://github.com/skywind3000/asynctasks.vim"
-    },
-    "claudecode.nvim": {
-      "rev": "102d835c964069c9c5e37abaf05ae4f9c3ee6f00",
-      "src": "https://github.com/coder/claudecode.nvim"
     },
     "cmp-buffer": {
       "rev": "b74fab3656eea9de20a9b8116afa3cfc4ec09657",
@@ -44,10 +36,6 @@
       "rev": "b9624aa012ddcbae9e79964bfd30cc1fbe3cf263",
       "src": "https://github.com/junegunn/fzf.vim"
     },
-    "git-worktree.nvim": {
-      "rev": "f247308e68dab9f1133759b05d944569ad054546",
-      "src": "https://github.com/ThePrimeagen/git-worktree.nvim"
-    },
     "gitsigns.nvim": {
       "rev": "dd3f588bacbeb041be6facf1742e42097f62165d",
       "src": "https://github.com/lewis6991/gitsigns.nvim"
@@ -55,10 +43,6 @@
     "hexmode": {
       "rev": "550cae65fdbd06d61d757dc6fe5a9be5be2e3ef4",
       "src": "https://github.com/fidian/hexmode"
-    },
-    "lazydev.nvim": {
-      "rev": "ff2cbcba459b637ec3fd165a2be59b7bbaeedf0d",
-      "src": "https://github.com/folke/lazydev.nvim"
     },
     "lualine.nvim": {
       "rev": "131a558e13f9f28b15cd235557150ccb23f89286",
@@ -101,10 +85,6 @@
       "src": "https://github.com/nvim-treesitter/nvim-treesitter",
       "version": "'main'"
     },
-    "snacks.nvim": {
-      "rev": "ad9ede6a9cddf16cedbd31b8932d6dcdee9b716e",
-      "src": "https://github.com/folke/snacks.nvim"
-    },
     "twotone": {
       "rev": "890faa64d2260a3c4e9a8afefe5250f92441307f",
       "src": "https://github.com/alancanniff/twotone"
@@ -125,17 +105,9 @@
       "rev": "aa47c5e29c37c52176c44e61c780032dfacef3dd",
       "src": "https://github.com/ludovicchabant/vim-gutentags"
     },
-    "vim-indent-object": {
-      "rev": "8ab36d5ec2a3a60468437a95e142ce994df598c6",
-      "src": "https://github.com/michaeljsmith/vim-indent-object"
-    },
     "vim-lion": {
       "rev": "ce46593ecd60e6051fb6e4d3986d2fc9f5a618b1",
       "src": "https://github.com/tommcdo/vim-lion"
-    },
-    "vim-mundo": {
-      "rev": "2ceda8c65f7b3f9066820729fc02003a09df91f9",
-      "src": "https://github.com/simnalamburt/vim-mundo"
     },
     "vim-repeat": {
       "rev": "65846025c15494983dafe5e3b46c8f88ab2e9635",

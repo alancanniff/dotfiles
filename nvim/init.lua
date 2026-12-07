@@ -434,12 +434,29 @@ vim.pack.add({
 	gh("skywind3000/asynctasks.vim"),
 })
 
--- lazydev — was ft = "lua" lazy load; loading eagerly is fine, it's small
-vim.pack.add({ gh("folke/lazydev.nvim") })
-require("lazydev").setup({
-	library = {
-		{ path = "${3rd}/luv/library", words = { "vim%.uv" } },
-	},
+-- lua_ls: Neovim runtime + plugin types when editing this config (replaces lazydev).
+-- Other Lua projects are left alone; give them a .luarc.json.
+vim.lsp.config("lua_ls", {
+	on_init = function(client)
+		local root = client.workspace_folders and client.workspace_folders[1].name
+		if root ~= vim.fn.stdpath("config") then
+			return
+		end
+		-- Only the lua/ dirs of loaded plugins: whole plugin dirs pull in their
+		-- test mocks (e.g. spies on vim.api), and removed plugins linger on disk.
+		local library = { vim.env.VIMRUNTIME }
+		for _, plugin in ipairs(vim.pack.get()) do
+			if plugin.active then
+				table.insert(library, plugin.path .. "/lua")
+			end
+		end
+		client.config.settings.Lua =
+			vim.tbl_deep_extend("force", client.config.settings.Lua or {}, {
+				runtime = { version = "LuaJIT", path = { "lua/?.lua", "lua/?/init.lua" } },
+				workspace = { checkThirdParty = false, library = library },
+			})
+	end,
+	settings = { Lua = {} },
 })
 
 -- LSP (deps first)
