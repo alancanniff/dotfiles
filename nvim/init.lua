@@ -348,7 +348,7 @@ vim.api.nvim_create_autocmd({ "BufReadPre" }, {
 	callback = function(ev)
 		-- Set threshold (e.g., 2 MB)
 		local max_filesize = 8 * 1024 * 1024
-		local check, err = vim.uv.fs_stat(ev.match)
+		local check = vim.uv.fs_stat(ev.match)
 
 		if check and check.size > max_filesize then
 			-- Disable heavy UI/editing options
@@ -494,7 +494,7 @@ for _, tool in ipairs({ "ruff", "ty" }) do
 	vim.lsp.config(tool, {
 		cmd = function(dispatchers, config)
 			local exe = tool
-			local dir = config.root_dir or vim.fn.getcwd()
+			local dir = config.root_dir or vim.fn.getcwd() ---@type string?
 			while dir do
 				if vim.fn.executable(dir .. "/.venv/bin/" .. tool) == 1 then
 					exe = dir .. "/.venv/bin/" .. tool
@@ -524,6 +524,8 @@ if vim.fn.executable("ctags") == 1 then
 	vim.g.gutentags_file_list_command = { markers = { [".git"] = "git ls-files" } }
 	vim.g.gutentags_trace = 0
 	vim.g.gutentags_cache_dir = vim.fn.stdpath("cache") .. "/gutentags"
+	-- prot is a number per :h mkdir(); Neovim's type annotation wrongly says string
+	---@diagnostic disable-next-line: param-type-mismatch
 	vim.fn.mkdir(vim.g.gutentags_cache_dir, "p", tonumber("700", 8))
 	vim.pack.add({ gh("ludovicchabant/vim-gutentags") })
 end
