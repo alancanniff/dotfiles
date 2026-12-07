@@ -571,7 +571,7 @@ do
 end
 
 -- Treesitter: tree-sitter-manager installs parsers + queries into stdpath("data")/site;
--- highlighting is started by our own FileType autocmd (bigfile skip, ruby regex syntax).
+-- highlighting is started by our own FileType autocmd (skips bigfiles).
 -- :TSUpdate on plugin update is handled by the PackChanged autocmd above.
 vim.pack.add({ gh("romus204/tree-sitter-manager.nvim") })
 do
@@ -604,6 +604,7 @@ do
 			if not lang or not vim.treesitter.language.add(lang) then
 				return -- not installed yet; tree-sitter-manager starts it after auto-install
 			end
+			pcall(vim.treesitter.start, ev.buf, lang)
 		end,
 		desc = "Start treesitter highlighting",
 	})
