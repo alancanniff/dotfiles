@@ -1,12 +1,16 @@
 -- Options {{{
 
-local is_windows = vim.fn.has("win32") or vim.fn.has("win64")
-vim.api.nvim_set_var("is_windows", is_windows)
+local is_windows = vim.fn.has("win32") == 1
+vim.g.is_windows = is_windows and 1 or 0 -- read as g:is_windows by after/plugin/asynctask.vim
 
-if is_windows == 1 then
+if is_windows then
 	vim.g.python3_host_prog = "c:/Windows/py.exe"
 else
-	vim.g.python3_host_prog = vim.fn.stdpath("config") .. "/venv/bin/python"
+	-- venv must contain pynvim: python3 -m venv --clear venv && venv/bin/pip install pynvim
+	local venv_python = vim.fn.stdpath("config") .. "/venv/bin/python"
+	if vim.fn.executable(venv_python) == 1 then
+		vim.g.python3_host_prog = venv_python
+	end
 end
 
 vim.o.shortmess = "caAOstT"
@@ -253,7 +257,7 @@ vim.keymap.set("c", "<C-p>", function()
 end, { expr = true })
 
 vim.keymap.set("c", "<C-n>", function()
-	return vim.fn.wildmenumode == 1 and "<C-n>" or "<Down>"
+	return vim.fn.wildmenumode() == 1 and "<C-n>" or "<Down>"
 end, { expr = true })
 -- }}}
 
@@ -354,12 +358,23 @@ vim.api.nvim_create_autocmd({ "BufReadPre" }, {
 			-- vim.opt_local.undolevels = -1
 			vim.opt_local.foldmethod = "manual"
 
-			-- Stop Treesitter manually if it targets this buffer
-			local ok, ts = pcall(require, "nvim-treesitter.configs")
-			if ok then
-				vim.cmd("TSBufDisable underline")
-				vim.cmd("TSBufDisable highlight")
-			end
+			-- Checked by the treesitter FileType autocmd, which then skips this buffer
+			vim.b[ev.buf].bigfile = true
+		end
+	end,
+})
+
+vim.api.nvim_create_autocmd("FileType", {
+	group = bigfile_group,
+	callback = function(ev)
+		if vim.b[ev.buf].bigfile then
+			-- The built-in FileType handler sets 'syntax' after this autocmd, overriding
+			-- the "off" from BufReadPre, so switch it off once that has run.
+			vim.schedule(function()
+				if vim.api.nvim_buf_is_valid(ev.buf) then
+					vim.bo[ev.buf].syntax = "OFF"
+				end
+			end)
 
 			-- Note: You may also need to configure your LSP launch logic
 			-- to check vim.bo.filetype or file size before attaching.
@@ -379,17 +394,23 @@ end
 
 -- Build steps run after install/update via PackChanged autocmd
 vim.api.nvim_create_autocmd("PackChanged", {
+	-- Must be defined before the first vim.pack.add() so it also fires on install.
+	-- Event data is { kind, spec, path, active } -- see :h PackChanged
 	callback = function(ev)
-		local name = ev.data and ev.data.name or ""
-		local path = ev.data and ev.data.path or ""
-		if name == "telescope-fzf-native.nvim" and vim.fn.executable("make") == 1 then
-			vim.fn.system({ "make", "-C", path })
-		end
-		if name == "nvim-treesitter" then
-			vim.cmd("TSUpdate")
+		local name, kind, path = ev.data.spec.name, ev.data.kind, ev.data.path
+		if kind ~= "install" and kind ~= "update" then
+			return
 		end
 		if name == "LuaSnip" and vim.fn.has("win32") == 0 and vim.fn.executable("make") == 1 then
-			vim.fn.system({ "make", "-C", path, "install_jsregexp" })
+			vim.system({ "make", "install_jsregexp" }, { cwd = path })
+		end
+		-- Parsers for a fresh install are handled by nvim-treesitter.install() below;
+		-- on update, rebuild installed parsers to match the new queries.
+		if name == "nvim-treesitter" and kind == "update" then
+			if not ev.data.active then
+				vim.cmd.packadd(name)
+			end
+			vim.cmd("TSUpdate")
 		end
 	end,
 })
@@ -398,6 +419,10 @@ vim.api.nvim_create_autocmd("PackChanged", {
 vim.pack.add({ gh("rktjmp/lush.nvim") })
 vim.pack.add({ gh("alancanniff/twotone") })
 vim.cmd.colorscheme("twotone")
+
+-- hexmode reads these when it loads, so they must be set before vim.pack.add
+vim.g.hexmode_patterns = "*.erf,*.bin,*.exe,*.dat,*.o"
+vim.g.hexmode_autodetect = 1
 
 -- Simple plugins — no build steps, no setup needed
 vim.pack.add({
@@ -416,14 +441,6 @@ vim.pack.add({
 	gh("skywind3000/asynctasks.vim"),
 })
 
--- Telescope (deps first)
--- vim.pack.add({ gh("nvim-lua/plenary.nvim") })
--- vim.pack.add({ gh("nvim-telescope/telescope-ui-select.nvim") })
--- if vim.fn.executable("make") == 1 then
--- 	vim.pack.add({ gh("nvim-telescope/telescope-fzf-native.nvim") })
--- end
--- vim.pack.add({ gh("nvim-telescope/telescope.nvim") })
-
 -- lazydev — was ft = "lua" lazy load; loading eagerly is fine, it's small
 vim.pack.add({ gh("folke/lazydev.nvim") })
 require("lazydev").setup({
@@ -433,32 +450,58 @@ require("lazydev").setup({
 })
 
 -- LSP (deps first)
-vim.pack.add({ gh("williamboman/mason.nvim") })
-vim.pack.add({ gh("williamboman/mason-lspconfig.nvim") })
-vim.pack.add({ gh("WhoIsSethDaniel/mason-tool-installer.nvim") })
-vim.pack.add({ gh("neovim/nvim-lspconfig") })
+vim.pack.add({
+	gh("williamboman/mason.nvim"),
+	gh("williamboman/mason-lspconfig.nvim"),
+	gh("WhoIsSethDaniel/mason-tool-installer.nvim"),
+	gh("neovim/nvim-lspconfig"),
+	gh("hrsh7th/cmp-nvim-lsp"),
+})
 do
-	local capabilities = vim.lsp.protocol.make_client_capabilities()
-	local servers = {}
 	require("mason").setup()
-	local ensure_installed = vim.tbl_keys(servers or {})
-	vim.list_extend(ensure_installed, {
-		"stylua",
-		"shellcheck",
-		"shfmt",
-		"shellharden",
-		"markdownlint",
-	})
-	require("mason-lspconfig").setup({
-		handlers = {
-			function(server_name)
-				local server = servers[server_name] or {}
-				server.capabilities =
-					vim.tbl_deep_extend("force", {}, capabilities, server.capabilities or {})
-				require("lspconfig")[server_name].setup(server)
-			end,
+	-- Non-LSP tools used by conform / nvim-lint
+	require("mason-tool-installer").setup({
+		ensure_installed = {
+			"stylua",
+			"shellcheck",
+			"shfmt",
+			"shellharden",
+			"markdownlint",
 		},
 	})
+	-- Applies to every server; per-server tweaks go in vim.lsp.config("<name>", {...})
+	vim.lsp.config("*", {
+		capabilities = require("cmp_nvim_lsp").default_capabilities(),
+	})
+	-- mason-lspconfig v2 calls vim.lsp.enable() for every Mason-installed server
+	require("mason-lspconfig").setup()
+end
+
+-- ruff/ty: run the project's uv-managed binary (<project>/.venv/bin/<tool>),
+-- not a Mason one, so diagnostics and format-on-save match the version the
+-- project pins. Walks up from the LSP root, so a sub-package without its own
+-- venv uses its parent's; outside any uv project it falls back to PATH.
+for _, tool in ipairs({ "ruff", "ty" }) do
+	vim.lsp.config(tool, {
+		cmd = function(dispatchers, config)
+			local exe = tool
+			local dir = config.root_dir or vim.fn.getcwd()
+			while dir do
+				if vim.fn.executable(dir .. "/.venv/bin/" .. tool) == 1 then
+					exe = dir .. "/.venv/bin/" .. tool
+					break
+				end
+				local parent = vim.fs.dirname(dir)
+				dir = parent ~= dir and parent or nil
+			end
+			return vim.lsp.rpc.start({ exe, "server" }, dispatchers, {
+				cwd = config.cmd_cwd,
+				env = config.cmd_env,
+				detached = config.detached,
+			})
+		end,
+	})
+	vim.lsp.enable(tool)
 end
 
 -- FZF
@@ -467,6 +510,12 @@ vim.pack.add({ gh("junegunn/fzf.vim") })
 
 -- Gutentags (conditional on ctags being available)
 if vim.fn.executable("ctags") == 1 then
+	-- gutentags reads these when it loads, so they must be set before vim.pack.add
+	vim.g.gutentags_add_ctrlp_root_markers = 0
+	vim.g.gutentags_file_list_command = { markers = { [".git"] = "git ls-files" } }
+	vim.g.gutentags_trace = 0
+	vim.g.gutentags_cache_dir = vim.fn.stdpath("cache") .. "/gutentags"
+	vim.fn.mkdir(vim.g.gutentags_cache_dir, "p", tonumber("700", 8))
 	vim.pack.add({ gh("ludovicchabant/vim-gutentags") })
 end
 
@@ -486,10 +535,14 @@ require("gitsigns").setup({
 vim.pack.add({ gh("honza/vim-snippets") })
 vim.pack.add({ gh("L3MON4D3/LuaSnip") })
 
--- Treesitter (build :TSUpdate handled by PackChanged autocmd above)
+-- Treesitter (main branch). setup() only takes install_dir; highlighting and
+-- indent are enabled per buffer by the FileType autocmd below.
+-- :TSUpdate on plugin update is handled by the PackChanged autocmd above.
 vim.pack.add({ { src = gh("nvim-treesitter/nvim-treesitter"), version = "main" } })
-require("nvim-treesitter").setup({
-	ensure_installed = {
+do
+	local ts = require("nvim-treesitter")
+	-- Async; already-installed parsers are skipped
+	ts.install({
 		"bash",
 		"c",
 		"diff",
@@ -501,14 +554,48 @@ require("nvim-treesitter").setup({
 		"query",
 		"vim",
 		"vimdoc",
-	},
-	auto_install = true,
-	highlight = {
-		enable = true,
-		additional_vim_regex_highlighting = { "ruby" },
-	},
-	indent = { enable = true, disable = { "ruby" } },
-})
+	})
+
+	local available -- cached: get_available() fires a User autocmd on every call
+	local function is_available(lang)
+		available = available or ts.get_available()
+		return vim.tbl_contains(available, lang)
+	end
+
+	local function attach(buf, lang, ft)
+		if not vim.api.nvim_buf_is_valid(buf) or not pcall(vim.treesitter.start, buf, lang) then
+			return
+		end
+		if ft == "ruby" then
+			-- keep regex highlighting alongside treesitter, and vim's own indent
+			vim.bo[buf].syntax = ft
+		elseif vim.treesitter.query.get(lang, "indents") then
+			vim.bo[buf].indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
+		end
+	end
+
+	vim.api.nvim_create_autocmd("FileType", {
+		group = vim.api.nvim_create_augroup("treesitter", { clear = true }),
+		callback = function(ev)
+			if vim.b[ev.buf].bigfile then
+				return
+			end
+			local lang = vim.treesitter.language.get_lang(ev.match)
+			if not lang then
+				return
+			end
+			if vim.treesitter.language.add(lang) then
+				attach(ev.buf, lang, ev.match)
+			elseif is_available(lang) then
+				-- auto_install: fetch the missing parser, then attach
+				ts.install(lang):await(vim.schedule_wrap(function()
+					attach(ev.buf, lang, ev.match)
+				end))
+			end
+		end,
+		desc = "Start treesitter highlighting/indent, installing missing parsers",
+	})
+end
 
 -- Lualine — full config lives in after/plugin/lualine.lua
 vim.pack.add({ gh("nvim-lualine/lualine.nvim") })
@@ -546,7 +633,6 @@ require("conform").setup({
 -- nvim-cmp completion (deps first, then setup)
 vim.pack.add({
 	gh("saadparwaiz1/cmp_luasnip"),
-	gh("hrsh7th/cmp-nvim-lsp"),
 	gh("hrsh7th/cmp-path"),
 	gh("hrsh7th/cmp-buffer"),
 })
@@ -575,11 +661,8 @@ do
 					luasnip.expand_or_jump()
 				end
 			end, { "i", "s" }),
-			["<C-h>"] = cmp.mapping(function()
-				if luasnip.locally_jumpable(-1) then
-					luasnip.jump(-1)
-				end
-			end, { "i", "s" }),
+			-- <C-h> is left to after/plugin/luasnip.lua (cycle choice node);
+			-- jump back with <C-k>, also defined there.
 		}),
 		sources = {
 			{ name = "nvim_lsp" },
