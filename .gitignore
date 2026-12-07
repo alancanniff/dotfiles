@@ -141,3 +141,10 @@ anthropic/
 forgejo-pr/
 psonic/config.env
 ytest-latency/env
+
+systemd/user
+GNOME-xdg-terminals.list
+xdg-terminals.list
+go/telemetry/local
+glib-2.0/settings
+containers/systemd
