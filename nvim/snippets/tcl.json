@@ -1,0 +1,17 @@
+{
+  "dbg": {
+    "prefix": "dbg",
+    "body": [
+      "puts \"Debug: $1\"$0"
+    ],
+    "description": "debug print"
+  },
+  "lsp": {
+    "prefix": "lsp",
+    "body": [
+      "source ~/.config/scripts/lsp.tcl",
+      "lsp::create_config \"../hdl-prj.json\""
+    ],
+    "description": "create hdl-prj.json LSP config"
+  }
+}

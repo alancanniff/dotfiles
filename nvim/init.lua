@@ -397,12 +397,9 @@ vim.api.nvim_create_autocmd("PackChanged", {
 	-- Must be defined before the first vim.pack.add() so it also fires on install.
 	-- Event data is { kind, spec, path, active } -- see :h PackChanged
 	callback = function(ev)
-		local name, kind, path = ev.data.spec.name, ev.data.kind, ev.data.path
+		local name, kind = ev.data.spec.name, ev.data.kind
 		if kind ~= "install" and kind ~= "update" then
 			return
-		end
-		if name == "LuaSnip" and vim.fn.has("win32") == 0 and vim.fn.executable("make") == 1 then
-			vim.system({ "make", "install_jsregexp" }, { cwd = path })
 		end
 		-- Parsers for a fresh install are handled by nvim-treesitter.install() below;
 		-- on update, rebuild installed parsers to match the new queries.
@@ -429,14 +426,10 @@ vim.pack.add({
 	gh("fidian/hexmode"),
 	gh("justinmk/vim-dirvish"),
 	gh("machakann/vim-sandwich"),
-	-- gh("michaeljsmith/vim-indent-object"),
-	-- gh("ThePrimeagen/git-worktree.nvim"),
 	gh("tommcdo/vim-lion"),
 	gh("tpope/vim-eunuch"),
 	gh("tpope/vim-repeat"),
 	gh("tpope/vim-fugitive"),
-	-- gh("vim-scripts/DoxygenToolkit.vim"),
-	-- gh("simnalamburt/vim-mundo"),
 	gh("skywind3000/asyncrun.vim"),
 	gh("skywind3000/asynctasks.vim"),
 })
@@ -531,9 +524,36 @@ require("gitsigns").setup({
 	},
 })
 
--- Snippets (build step handled by PackChanged autocmd above)
-vim.pack.add({ gh("honza/vim-snippets") })
-vim.pack.add({ gh("L3MON4D3/LuaSnip") })
+-- Snippets: friendly-snippets (VSCode format) plus our own snippets/<filetype>.json.
+-- Expand <C-j>, next/prev tabstop <C-l>/<C-k>, stop <C-c>, choices <C-n>/<C-p>.
+vim.pack.add({ gh("rafamadriz/friendly-snippets"), gh("nvim-mini/mini.snippets") })
+do
+	local snippets = require("mini.snippets")
+	local gen = snippets.gen_loader
+	local own_dir = vim.fn.stdpath("config") .. "/snippets/"
+	snippets.setup({
+		snippets = {
+			gen.from_runtime("global.json"), -- date, time, uuid, ... in every buffer
+			-- Language is the treesitter language at the cursor, which can differ
+			-- from the filetype (sh buffers are "bash", markdown text is "markdown_inline").
+			gen.from_lang({
+				lang_patterns = {
+					bash = { "shell/**/*.json" },
+					markdown_inline = { "**/markdown.json" },
+				},
+			}),
+			-- Own snippets last so they win over friendly-snippets on the same prefix.
+			-- Uncached, so edits to snippets/*.json apply without a restart.
+			function(context)
+				local file = own_dir .. vim.bo[context.buf_id].filetype .. ".json"
+				return gen.from_file(file, { cache = false })(context)
+			end,
+		},
+		mappings = { expand = "<C-j>", jump_next = "<C-l>", jump_prev = "<C-k>" },
+	})
+	-- Serve snippets to nvim-cmp through cmp-nvim-lsp; cmp does the matching.
+	snippets.start_lsp_server({ match = false })
+end
 
 -- Treesitter (main branch). setup() only takes install_dir; highlighting and
 -- indent are enabled per buffer by the FileType autocmd below.
@@ -632,20 +652,22 @@ require("conform").setup({
 
 -- nvim-cmp completion (deps first, then setup)
 vim.pack.add({
-	gh("saadparwaiz1/cmp_luasnip"),
 	gh("hrsh7th/cmp-path"),
 	gh("hrsh7th/cmp-buffer"),
 })
 vim.pack.add({ gh("hrsh7th/nvim-cmp") })
 do
 	local cmp = require("cmp")
-	local luasnip = require("luasnip")
-	luasnip.config.setup({})
 
 	cmp.setup({
 		snippet = {
+			-- Expand LSP and mini.snippets items with mini.snippets' session
+			-- (from the cmp-mini-snippets README).
 			expand = function(args)
-				luasnip.lsp_expand(args.body)
+				local insert = MiniSnippets.config.expand.insert or MiniSnippets.default_insert
+				insert({ body = args.body })
+				cmp.resubscribe({ "TextChangedI", "TextChangedP" })
+				require("cmp.config").set_onetime({ sources = {} })
 			end,
 		},
 		completion = { autocomplete = false, completeopt = "menuone,noselect" },
@@ -656,17 +678,9 @@ do
 			["<C-f>"] = cmp.mapping.scroll_docs(4),
 			["<C-y>"] = cmp.mapping.confirm({ select = true }),
 			["<C-Space>"] = cmp.mapping.complete({}),
-			["<C-l>"] = cmp.mapping(function()
-				if luasnip.expand_or_locally_jumpable() then
-					luasnip.expand_or_jump()
-				end
-			end, { "i", "s" }),
-			-- <C-h> is left to after/plugin/luasnip.lua (cycle choice node);
-			-- jump back with <C-k>, also defined there.
 		}),
 		sources = {
-			{ name = "nvim_lsp" },
-			{ name = "luasnip" },
+			{ name = "nvim_lsp" }, -- includes snippets via mini.snippets' LSP server
 			{
 				name = "buffer",
 				option = {

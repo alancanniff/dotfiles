@@ -1,0 +1,22 @@
+{
+  "mailto": {
+    "prefix": "mailto",
+    "body": [
+      "[${1:text}](mailto:${2:email})$0"
+    ]
+  },
+  "url": {
+    "prefix": "url",
+    "body": [
+      "[${1:text}](${2:url})$0"
+    ]
+  },
+  "codeblock": {
+    "prefix": "codeblock",
+    "body": [
+      "```$1",
+      "$0",
+      "```"
+    ]
+  }
+}

@@ -1,0 +1,137 @@
+{
+  "header": {
+    "prefix": "header",
+    "body": [
+      "-------------------------------------------------------------------------------",
+      "-- Title      : $1",
+      "-------------------------------------------------------------------------------",
+      "-- Copyright (c) $CURRENT_YEAR Psonic.  All rights reserved.",
+      "-------------------------------------------------------------------------------",
+      "-- Description: $2",
+      "-------------------------------------------------------------------------------",
+      "$0"
+    ],
+    "description": "file header"
+  },
+  "ent": {
+    "prefix": "ent",
+    "body": [
+      "library ieee;",
+      "use ieee.std_logic_1164.all;",
+      "use ieee.numeric_std.all;",
+      "",
+      "entity $TM_FILENAME_BASE is",
+      "    generic (",
+      "        $1",
+      "    );",
+      "    port (",
+      "        $2",
+      "    );",
+      "end entity $TM_FILENAME_BASE;",
+      "",
+      "$0"
+    ],
+    "description": "entity named after the file"
+  },
+  "pkg": {
+    "prefix": "pkg",
+    "body": [
+      "library ieee;",
+      "use ieee.std_logic_1164.all;",
+      "use ieee.numeric_std.all;",
+      "",
+      "package $TM_FILENAME_BASE is",
+      "$0",
+      "end package $TM_FILENAME_BASE;",
+      "",
+      "package body $TM_FILENAME_BASE is",
+      "end package body $TM_FILENAME_BASE;"
+    ],
+    "description": "package named after the file"
+  },
+  "arch": {
+    "prefix": "arch",
+    "body": [
+      "architecture ${1:rtl} of $TM_FILENAME_BASE is",
+      "begin",
+      "$0",
+      "end architecture $1;"
+    ],
+    "description": "architecture of the file's entity"
+  },
+  "ty": {
+    "prefix": "ty",
+    "body": [
+      "type ${1:name} is (${2:enum});$0"
+    ],
+    "description": "enumerated type"
+  },
+  "tyr": {
+    "prefix": "tyr",
+    "body": [
+      "type ${1:name} is record",
+      "    $2",
+      "end record $1;$0"
+    ],
+    "description": "record type"
+  },
+  "select": {
+    "prefix": "select",
+    "body": [
+      "with ${1:choice} select ${2:target} <=",
+      "    ${3:target value} when ${4:choice value},",
+      "    ${5:target value} when others;$0"
+    ],
+    "description": "selected signal assignment"
+  },
+  "tya": {
+    "prefix": "tya",
+    "body": [
+      "type ${1:name} is array (${2:integer range <>}) of ${3:element_t};$0"
+    ],
+    "description": "array type"
+  },
+  "tys": {
+    "prefix": "tys",
+    "body": [
+      "type ${1:state_t} is ($2);",
+      "",
+      "function \"?=\"(L, R: $1) return std_ulogic is",
+      "begin",
+      "    if L = R then",
+      "        return '1';",
+      "    else",
+      "        return '0';",
+      "    end if;",
+      "end function;",
+      "",
+      "signal state: $1;",
+      "signal next_state: $1;",
+      "",
+      "$0"
+    ],
+    "description": "state machine type and signals"
+  },
+  "case": {
+    "prefix": "case",
+    "body": [
+      "case $1 is",
+      "    when $2 =>",
+      "    when others =>",
+      "end case;$0"
+    ],
+    "description": "case statement"
+  },
+  "prc": {
+    "prefix": "prc",
+    "body": [
+      "process (${1:clk})",
+      "begin",
+      "    if rising_edge($1) then",
+      "        $0",
+      "    end if;",
+      "end process;"
+    ],
+    "description": "clocked process"
+  }
+}

@@ -4,10 +4,6 @@
       "rev": "afd8663d36d2ec19d26befdb10e89e912d26bbd3",
       "src": "https://github.com/vim-scripts/DoxygenToolkit.vim"
     },
-    "LuaSnip": {
-      "rev": "0abc8f390b278c3b4aabc4c004ac8a088b65cf24",
-      "src": "https://github.com/L3MON4D3/LuaSnip"
-    },
     "asyncrun.vim": {
       "rev": "98d3c0fdeb983f0ef62fe3a49da440f6d2c045ce",
       "src": "https://github.com/skywind3000/asyncrun.vim"
@@ -32,13 +28,13 @@
       "rev": "c642487086dbd9a93160e1679a1327be111cbc25",
       "src": "https://github.com/hrsh7th/cmp-path"
     },
-    "cmp_luasnip": {
-      "rev": "98d9cb5c2c38532bd9bdb481067b20fea8f32e90",
-      "src": "https://github.com/saadparwaiz1/cmp_luasnip"
-    },
     "conform.nvim": {
       "rev": "18aeab3d63d350dcf44d64c462cc489a3412af40",
       "src": "https://github.com/stevearc/conform.nvim"
+    },
+    "friendly-snippets": {
+      "rev": "7a1c9f7897a4eb078b157a04c7af81e5869215b1",
+      "src": "https://github.com/rafamadriz/friendly-snippets"
     },
     "fzf": {
       "rev": "67319aed0bfc732ad194fd0291f11ce260822b5a",
@@ -83,6 +79,10 @@
     "mason.nvim": {
       "rev": "cbf8d285e1462dd24acf3507817be2bbcb035919",
       "src": "https://github.com/williamboman/mason.nvim"
+    },
+    "mini.snippets": {
+      "rev": "493cc4678488b6352b54fb722eda739014f65129",
+      "src": "https://github.com/nvim-mini/mini.snippets"
     },
     "nvim-cmp": {
       "rev": "a1d504892f2bc56c2e79b65c6faded2fd21f3eca",
@@ -144,10 +144,6 @@
     "vim-sandwich": {
       "rev": "74cf93d58ccc567d8e2310a69860f1b93af19403",
       "src": "https://github.com/machakann/vim-sandwich"
-    },
-    "vim-snippets": {
-      "rev": "ededcf7581962ee616cadab360d5966f3307f11a",
-      "src": "https://github.com/honza/vim-snippets"
     }
   }
 }

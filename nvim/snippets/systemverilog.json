@@ -1,45 +1,72 @@
 {
   "module": {
-    "prefix": "mod",
+    "prefix": [
+      "mod"
+    ],
     "body": [
-      "$BLOCK_COMMENT_START*",
+      "/**",
       " * $1",
-      " $BLOCK_COMMENT_END",
-      "module $TM_FILENAME_BASE #($2",
-      ")($3",
-      ");$0",
+      " */",
+      "module $TM_FILENAME_BASE #(",
+      "\t$2",
+      ")(",
+      "\t$3",
+      ");",
+      "\t$0",
       "endmodule"
     ],
-    "description": "module instance"
+    "description": "module named after the file"
   },
   "package": {
-    "prefix": "pkg",
+    "prefix": [
+      "pkg"
+    ],
     "body": [
-      "$BLOCK_COMMENT_START*",
+      "/**",
       " * $1",
-      " $BLOCK_COMMENT_END",
-      "package $TM_FILENAME_BASE;$0",
+      " */",
+      "package $TM_FILENAME_BASE;",
+      "\t$0",
       "endpackage"
     ],
-    "description": "package instance"
+    "description": "package named after the file"
   },
   "typedef": {
-    "prefix": ["type", "td"],
-    "body": ["typedef struct {", "\t$0", "} ${name}_t"],
-    "description": "typedef"
+    "prefix": [
+      "type",
+      "td"
+    ],
+    "body": [
+      "typedef struct {",
+      "\t$0",
+      "} ${1:name}_t;"
+    ],
+    "description": "typedef struct"
   },
   "enum": {
-    "prefix": ["enum", "tde"],
+    "prefix": [
+      "enum",
+      "tde"
+    ],
     "body": [
-      "typedef enum ${2:logic[15:0]} {",
+      "typedef enum ${2:logic [15:0]} {",
       "\t${3:REG = 16'h0000}",
       "} ${1:my_dest_t};"
     ],
     "description": "typedef enum"
   },
   "ifgenerate": {
-    "prefix": ["ifg", "genif"],
-    "body": ["generate", "\tif ($1) begin", "\t\t$2", "\tend", "endgenerate"],
+    "prefix": [
+      "ifg",
+      "genif"
+    ],
+    "body": [
+      "generate",
+      "\tif ($1) begin : gen_$2",
+      "\t\t$0",
+      "\tend",
+      "endgenerate"
+    ],
     "description": "generate if"
   }
 }
