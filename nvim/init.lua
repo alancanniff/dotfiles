@@ -401,9 +401,8 @@ vim.api.nvim_create_autocmd("PackChanged", {
 		if kind ~= "install" and kind ~= "update" then
 			return
 		end
-		-- Parsers for a fresh install are handled by nvim-treesitter.install() below;
-		-- on update, rebuild installed parsers to match the new queries.
-		if name == "nvim-treesitter" and kind == "update" then
+		-- tree-sitter-manager pins parser revisions; on update, rebuild outdated parsers.
+		if name == "tree-sitter-manager.nvim" and kind == "update" then
 			if not ev.data.active then
 				vim.cmd.packadd(name)
 			end
@@ -437,9 +436,10 @@ vim.pack.add({
 -- lua_ls: Neovim runtime + plugin types when editing this config (replaces lazydev).
 -- Other Lua projects are left alone; give them a .luarc.json.
 vim.lsp.config("lua_ls", {
-	on_init = function(client)
-		local root = client.workspace_folders and client.workspace_folders[1].name
-		if root ~= vim.fn.stdpath("config") then
+	-- before_init, not the on_init from lspconfig's docs: settings changed in on_init
+	-- race lua_ls's first settings request and are sometimes never picked up.
+	before_init = function(_, config)
+		if config.root_dir ~= vim.fn.stdpath("config") then
 			return
 		end
 		-- Only the lua/ dirs of loaded plugins: whole plugin dirs pull in their
@@ -450,11 +450,10 @@ vim.lsp.config("lua_ls", {
 				table.insert(library, plugin.path .. "/lua")
 			end
 		end
-		client.config.settings.Lua =
-			vim.tbl_deep_extend("force", client.config.settings.Lua or {}, {
-				runtime = { version = "LuaJIT", path = { "lua/?.lua", "lua/?/init.lua" } },
-				workspace = { checkThirdParty = false, library = library },
-			})
+		config.settings.Lua = vim.tbl_deep_extend("force", config.settings.Lua or {}, {
+			runtime = { version = "LuaJIT", path = { "lua/?.lua", "lua/?/init.lua" } },
+			workspace = { checkThirdParty = false, library = library },
+		})
 	end,
 	settings = { Lua = {} },
 })
@@ -571,44 +570,29 @@ do
 	snippets.start_lsp_server({ match = false })
 end
 
--- Treesitter (main branch). setup() only takes install_dir; highlighting and
--- indent are enabled per buffer by the FileType autocmd below.
+-- Treesitter: tree-sitter-manager installs parsers + queries into stdpath("data")/site;
+-- highlighting is started by our own FileType autocmd (bigfile skip, ruby regex syntax).
 -- :TSUpdate on plugin update is handled by the PackChanged autocmd above.
-vim.pack.add({ { src = gh("nvim-treesitter/nvim-treesitter"), version = "main" } })
+vim.pack.add({ gh("romus204/tree-sitter-manager.nvim") })
 do
-	local ts = require("nvim-treesitter")
-	-- Async; already-installed parsers are skipped
-	ts.install({
-		"bash",
-		"c",
-		"diff",
-		"html",
-		"lua",
-		"luadoc",
-		"markdown",
-		"markdown_inline",
-		"query",
-		"vim",
-		"vimdoc",
+	-- Parsers bundled with Neovim; use those rather than installing copies.
+	local builtin = { "c", "lua", "markdown", "markdown_inline", "query", "vim", "vimdoc" }
+	require("tree-sitter-manager").setup({
+		ensure_installed = {
+			"bash",
+			"diff",
+			"html",
+			"luadoc",
+			"python",
+			"systemverilog",
+			"tcl",
+			"vhdl",
+			"groovy",
+		},
+		auto_install = true, -- others install the first time their filetype is opened
+		noauto_install = builtin,
+		highlight = false,
 	})
-
-	local available -- cached: get_available() fires a User autocmd on every call
-	local function is_available(lang)
-		available = available or ts.get_available()
-		return vim.tbl_contains(available, lang)
-	end
-
-	local function attach(buf, lang, ft)
-		if not vim.api.nvim_buf_is_valid(buf) or not pcall(vim.treesitter.start, buf, lang) then
-			return
-		end
-		if ft == "ruby" then
-			-- keep regex highlighting alongside treesitter, and vim's own indent
-			vim.bo[buf].syntax = ft
-		elseif vim.treesitter.query.get(lang, "indents") then
-			vim.bo[buf].indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
-		end
-	end
 
 	vim.api.nvim_create_autocmd("FileType", {
 		group = vim.api.nvim_create_augroup("treesitter", { clear = true }),
@@ -617,19 +601,11 @@ do
 				return
 			end
 			local lang = vim.treesitter.language.get_lang(ev.match)
-			if not lang then
-				return
-			end
-			if vim.treesitter.language.add(lang) then
-				attach(ev.buf, lang, ev.match)
-			elseif is_available(lang) then
-				-- auto_install: fetch the missing parser, then attach
-				ts.install(lang):await(vim.schedule_wrap(function()
-					attach(ev.buf, lang, ev.match)
-				end))
+			if not lang or not vim.treesitter.language.add(lang) then
+				return -- not installed yet; tree-sitter-manager starts it after auto-install
 			end
 		end,
-		desc = "Start treesitter highlighting/indent, installing missing parsers",
+		desc = "Start treesitter highlighting",
 	})
 end
 
