@@ -576,10 +576,11 @@ end
 vim.pack.add({ gh("romus204/tree-sitter-manager.nvim") })
 do
 	-- Parsers bundled with Neovim; use those rather than installing copies.
-	local builtin = { "c", "diff", "lua", "markdown", "markdown_inline", "query", "vim", "vimdoc" }
+	local builtin = { "c", "lua", "markdown", "markdown_inline", "query", "vim", "vimdoc" }
 	require("tree-sitter-manager").setup({
 		ensure_installed = {
 			"bash",
+			"diff",
 			"groovy",
 			"html",
 			"json",
