@@ -347,7 +347,7 @@ vim.api.nvim_create_autocmd({ "BufReadPre" }, {
 	pattern = "*",
 	callback = function(ev)
 		-- Set threshold (e.g., 2 MB)
-		local max_filesize = 2 * 1024 * 1024
+		local max_filesize = 8 * 1024 * 1024
 		local check, err = vim.uv.fs_stat(ev.match)
 
 		if check and check.size > max_filesize then
@@ -525,7 +525,7 @@ require("gitsigns").setup({
 })
 
 -- Snippets: friendly-snippets (VSCode format) plus our own snippets/<filetype>.json.
--- Expand <C-j>, next/prev tabstop <C-l>/<C-k>, stop <C-c>, choices <C-n>/<C-p>.
+-- mini.snippets default keys: expand <C-j>, next/prev tabstop <C-l>/<C-h>, stop <C-c>, choices <C-n>/<C-p>.
 vim.pack.add({ gh("rafamadriz/friendly-snippets"), gh("nvim-mini/mini.snippets") })
 do
 	local snippets = require("mini.snippets")
@@ -549,7 +549,6 @@ do
 				return gen.from_file(file, { cache = false })(context)
 			end,
 		},
-		mappings = { expand = "<C-j>", jump_next = "<C-l>", jump_prev = "<C-k>" },
 	})
 	-- Serve snippets to nvim-cmp through cmp-nvim-lsp; cmp does the matching.
 	snippets.start_lsp_server({ match = false })
